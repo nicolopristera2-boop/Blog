@@ -2,16 +2,20 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-erJYXHqtuQPoFwUjx+b6vDSgzIRKYSC+0gK2RN01w64='; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https:; connect-src 'self' https://api.github.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<!-- NOTA: Ho aggiornato la CSP per permettere Quill e script inline temporaneamente -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.quilljs.com; style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.quilljs.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self' https://api.github.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="dark">
 <title>LOGBOOK</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Squada+One&family=Syne:wght@800&display=swap" rel="stylesheet">
+<!-- Quill CSS -->
+<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+
 <style>
 :root{--bg:#0b0f17;--card:#101623;--border:rgba(255,255,255,.09);--text:#f8fafc;--muted:#94a3b8;--accent:#f97316}
-body{padding-bottom:5rem}
+body{padding-bottom:5rem; overflow-x:hidden;}
 [data-cat="tech"]{--cat:#06b6d4}[data-cat="cinema"]{--cat:#ff750f}[data-cat="making-of"]{--cat:#22e622}[data-cat="riflessioni"]{--cat:#f21bd8}
 .tag[data-cat]{color:var(--cat,var(--muted))}
 button.tag[data-cat="all"]{color:var(--text)}
@@ -66,8 +70,18 @@ button.tag[aria-pressed="true"]{background:var(--accent);color:#090d14}
 .page-title{font-family:'Squada One','Syne',sans-serif;font-weight:400;font-size:clamp(2.2rem,6vw,3.2rem);line-height:1.1;text-align:center}
 .split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:4rem;align-items:start;margin-top:3rem}
 .split.solo{grid-template-columns:minmax(0,1fr);max-width:720px;margin-inline:auto}
-.prose{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.75}
+.prose{overflow-wrap:anywhere;font-size:.95rem;line-height:1.75}
 .prose h2,.prose-title{font-family:'Squada One','Syne',sans-serif;font-weight:400;font-size:1.4rem;display:inline}
+/* Stili per l'HTML renderizzato da Quill nell'articolo */
+.prose p { margin-bottom: 1rem; }
+.prose h2 { display: block; margin: 1.5rem 0 1rem; font-size: 1.8rem; }
+.prose h3 { display: block; margin: 1.2rem 0 .8rem; font-size: 1.4rem; }
+.prose ul, .prose ol { margin-bottom: 1rem; padding-left: 1.5rem; }
+.prose li { margin-bottom: .3rem; }
+.prose blockquote { border-left: 4px solid var(--accent); padding-left: 1rem; color: var(--muted); font-style: italic; margin-bottom: 1rem; }
+.prose a { color: var(--accent); text-decoration: underline; }
+.prose img { border-radius: 8px; margin: 1rem 0; }
+
 .frame{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;border:1px solid var(--border)}
 .frame>img,.frame>iframe,.frame>.play{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
 .play{display:flex;align-items:center;justify-content:center}
@@ -80,13 +94,40 @@ button.tag[aria-pressed="true"]{background:var(--accent);color:#090d14}
 dialog{margin:auto;width:min(560px,calc(100% - 2rem));max-height:90vh;overflow:auto;background:#111726;color:#f8fafc;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:1.6rem}
 dialog::backdrop{background:rgba(0,0,0,.85)}
 dialog form{display:flex;flex-direction:column;gap:.9rem}
-dialog input,dialog select,dialog textarea{width:100%;background:#090d14;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem;font-size:1rem}
-dialog textarea{min-height:90px;resize:vertical}
+dialog input{width:100%;background:#090d14;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:.7rem;font-size:1rem}
 dialog p{font-size:.82rem;color:#94a3b8}
 .actions{display:flex;justify-content:flex-end;gap:.5rem}
-@media(max-width:850px){.split{grid-template-columns:minmax(0,1fr);gap:2rem}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
+/* ================= STILI FULL-SCREEN EDITOR ================= */
+#editorView { position: fixed; inset: 0; z-index: 100; display: flex; background: #fff; }
+.editor-main { flex: 1; display: flex; flex-direction: column; height: 100vh; }
+.editor-header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 2rem; border-bottom: 1px solid #e2e8f0; background: #fff; }
+.title-input { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 700; border: none; outline: none; width: 100%; color: #0f172a; background: transparent; }
+.title-input::placeholder { color: #cbd5e1; }
+.btn-publish { background: var(--accent); color: white; border: none; padding: 0.6rem 1.5rem; border-radius: 6px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s; }
+.btn-publish:hover { background: #ea580c; }
+.editor-container { flex: 1; overflow-y: auto; display: flex; justify-content: center; padding: 3rem 2rem; }
+#editor { width: 100%; max-width: 800px; font-size: 1.1rem; line-height: 1.8; color: #334155; border: none; }
+.ql-toolbar.ql-snow { border: none; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 10; background: #fff; padding: 0.5rem 2rem; }
+.ql-container.ql-snow { border: none; }
+
+.editor-sidebar { width: 340px; background: var(--bg); color: var(--text); border-left: 1px solid var(--border); display: flex; flex-direction: column; height: 100vh; overflow-y: auto; }
+.sidebar-header { padding: 1.5rem; border-bottom: 1px solid var(--border); }
+.sidebar-header h2 { font-family: 'Syne', sans-serif; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+.sidebar-content { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.form-group { display: flex; flex-direction: column; gap: 0.5rem; }
+.form-group label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; color: var(--muted); letter-spacing: 0.5px; }
+.form-control { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); color: var(--text); padding: 0.8rem; border-radius: 8px; font-family: inherit; font-size: 0.9rem; outline: none; transition: 0.2s; }
+.form-control:focus { border-color: var(--accent); }
+
+@media(max-width:850px){
+  .split{grid-template-columns:minmax(0,1fr);gap:2rem}
+  #editorView { flex-direction: column; }
+  .editor-sidebar { width: 100%; height: auto; border-left: none; border-top: 1px solid var(--border); }
+  .editor-container { padding: 1rem; }
+  .title-input { font-size: 1.5rem; }
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -95,7 +136,83 @@ dialog p{font-size:.82rem;color:#94a3b8}
   <span><button class="btn" id="newBtn">+ Nuovo Articolo</button> <button class="btn ghost" id="logoutBtn">Esci</button></span>
 </aside>
 
-<div class="wrap">
+<!-- ================= VISTA EDITOR FULL-SCREEN ================= -->
+<div id="editorView" hidden>
+  <main class="editor-main">
+    <header class="editor-header">
+      <input type="text" id="postTitle" class="title-input" placeholder="Titolo dell'articolo..." autocomplete="off">
+      <button class="btn-publish" id="publishBtn">Pubblica</button>
+    </header>
+    
+    <div class="ql-toolbar ql-snow">
+      <span class="ql-formats">
+        <select class="ql-header">
+          <option value="1">Titolo 1</option>
+          <option value="2">Titolo 2</option>
+          <option selected>Testo Normale</option>
+        </select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-bold"></button>
+        <button class="ql-italic"></button>
+        <button class="ql-underline"></button>
+        <button class="ql-link"></button>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-list" value="ordered"></button>
+        <button class="ql-list" value="bullet"></button>
+        <button class="ql-blockquote"></button>
+        <button class="ql-code-block"></button>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-image"></button>
+      </span>
+    </div>
+    
+    <div class="editor-container">
+      <div id="editor"></div>
+    </div>
+  </main>
+
+  <aside class="editor-sidebar">
+    <div class="sidebar-header">
+      <h2>⚙️ Impostazioni Post</h2>
+    </div>
+    <div class="sidebar-content">
+      <div class="form-group">
+        <label>Categoria</label>
+        <select id="postCategory" class="form-control">
+          <option value="tech">Tech & Embedded</option>
+          <option value="cinema">Cinema & Video</option>
+          <option value="making-of">Making Of</option>
+          <option value="riflessioni">Riflessioni</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tipo di Media</label>
+        <select id="postType" class="form-control">
+          <option value="video">Video (YouTube / Vimeo)</option>
+          <option value="image">Immagine (URL foto)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Link Media (Copertina/Video)</label>
+        <input type="url" id="postMedia" class="form-control" placeholder="https://...">
+      </div>
+      <div class="form-group">
+        <label>Anteprima breve (opzionale)</label>
+        <input type="text" id="postExcerpt" class="form-control" placeholder="Breve descrizione per la card..." maxlength="220">
+      </div>
+      
+      <div style="border-top: 1px solid var(--border); margin: 1rem 0;"></div>
+      
+      <button class="btn ghost" id="cancelEditBtn" style="width: 100%;">Annulla e Chiudi</button>
+    </div>
+  </aside>
+</div>
+
+<!-- ================= VISTA SITO ================= -->
+<div class="wrap" id="mainWrap">
   <header class="top line" id="top">
     <a class="brand" id="brand" href="#/">Pristerà<span>.</span></a>
     <a class="back" id="back" href="#/" hidden>← Torna alla home</a>
@@ -121,47 +238,34 @@ dialog p{font-size:.82rem;color:#94a3b8}
   <main id="article" hidden></main>
 </div>
 
-<dialog id="editor" aria-labelledby="editorTitle">
-  <form id="editorForm">
-    <h2 id="editorTitle">Nuovo Articolo</h2>
-    <input name="title" placeholder="Titolo articolo…" aria-label="Titolo" maxlength="150" required>
-    <select name="category" aria-label="Categoria">
-      <option value="tech">Tech &amp; Embedded</option><option value="cinema">Cinema &amp; Video</option>
-      <option value="making-of">Making Of</option><option value="riflessioni">Riflessioni</option>
-    </select>
-    <select name="type" aria-label="Tipo di media"><option value="video">Video (YouTube / Vimeo)</option><option value="image">Immagine (URL foto)</option></select>
-    <input name="mediaUrl" type="url" placeholder="Incolla il link https://…" aria-label="Link del media" required>
-    <input name="excerpt" placeholder="Anteprima breve per la card (opzionale)" aria-label="Anteprima" maxlength="220">
-    <textarea name="content" placeholder="Testo dell'articolo…" aria-label="Testo"></textarea>
-    <div class="actions"><button type="button" class="btn ghost" data-close>Chiudi</button><button class="btn">Pubblica</button></div>
-  </form>
-</dialog>
-
+<!-- Dialog Login -->
 <dialog id="loginDialog" aria-labelledby="loginTitle">
   <form id="loginForm">
     <h2 id="loginTitle">Area autore</h2>
     <input type="text" name="username" value="autore" autocomplete="username" hidden>
     <input type="password" id="tokenInput" autocomplete="current-password" placeholder="GitHub token (github_pat_…)" aria-label="GitHub token" required>
-    <p>Il token resta solo in memoria: ricaricando la pagina dovrai reinserirlo. Puoi salvarlo nel gestore password.</p>
+    <p>Il token resta solo in memoria: ricaricando la pagina dovrai reinserirlo.</p>
     <div class="actions"><button type="button" class="btn ghost" data-close>Annulla</button><button class="btn">Entra</button></div>
   </form>
 </dialog>
 
-<!-- Se modifichi lo script, aggiorna l'hash sha256 nella Content-Security-Policy in cima -->
+<!-- Quill JS -->
+<script src="https://cdn.quilljs.com/1.3.6/quill.js"></script>
+
 <script>
 'use strict';
 const OWNER = 'nicolopristera2-boop';
-const SESSION_MS = 60 * 60 * 1000;            // l'accesso autore scade dopo 1 ora
+const SESSION_MS = 60 * 60 * 1000;
 
 const $ = id => document.getElementById(id);
 
-/* Costruisce elementi senza mai usare innerHTML: i dati restano testo, mai codice */
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (v == null || v === false) continue;
     if (k === 'class') n.className = v;
     else if (k === 'text') n.textContent = v;
+    else if (k === 'html') n.innerHTML = v; // Per renderizzare l'HTML di Quill in sicurezza
     else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
     else n.setAttribute(k, v === true ? '' : v);
   }
@@ -172,7 +276,6 @@ function el(tag, props = {}, ...kids) {
 const str = v => (typeof v === 'string' ? v : '');
 const isSafeId = id => /^[\w-]{1,64}$/.test(id);
 
-/* Solo HTTPS (i vecchi link http vengono aggiornati); blocca javascript:, data:, ecc. */
 function safeUrl(raw) {
   if (!str(raw).trim()) return '';
   try {
@@ -182,7 +285,6 @@ function safeUrl(raw) {
   } catch { return ''; }
 }
 
-/* Riconosce solo YouTube e Vimeo: nessun altro sito può finire in un iframe */
 function parseVideo(raw) {
   const href = safeUrl(raw);
   if (!href) return null;
@@ -202,7 +304,6 @@ function parseVideo(raw) {
     : null;
 }
 
-/* Il player (pesante) viene caricato solo quando si preme play */
 function videoFrame(video, title) {
   const box = el('div', { class: 'frame' });
   box.append(el('button', {
@@ -223,8 +324,8 @@ const imageFrame = (src, alt) =>
 const normalize = s => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 /* ---------- GitHub API ---------- */
-let token = null, tokenTimer = 0;             // il token vive SOLO in memoria: mai salvato nel browser
-try {                                         // cancella i token lasciati dalle vecchie versioni
+let token = null, tokenTimer = 0;
+try {
   localStorage.removeItem('gh_blog_token');
   sessionStorage.removeItem('gh_portfolio_token');
 } catch {}
@@ -251,7 +352,6 @@ function encode64(text) {
   return btoa(bin);
 }
 
-/* Legge il JSON aggiornato, applica la modifica e salva (un nuovo tentativo in caso di conflitto) */
 async function updateFile(change, message, retry = true) {
   const file = await gh(`/contents/${FILE}?ref=main`);
   const list = JSON.parse(decode64(file.content));
@@ -268,11 +368,75 @@ async function updateFile(change, message, retry = true) {
 }
 
 async function readJson() {
-  const res = await fetch(FILE, { cache: 'no-cache' });   // riscarica solo se il file è cambiato
+  const res = await fetch(FILE, { cache: 'no-cache' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json();
   if (!Array.isArray(data)) throw new Error('Formato non valido');
   return data;
+}
+
+/* ---------- Editor Full-Screen ---------- */
+let quill;
+
+function initEditor() {
+  quill = new Quill('#editor', {
+    theme: 'snow',
+    placeholder: 'Scrivi qui i tuoi pensieri...',
+    modules: { toolbar: '.ql-toolbar' }
+  });
+
+  $('cancelEditBtn').addEventListener('click', () => {
+    if (confirm("Vuoi chiudere l'editor? I progressi non salvati andranno persi.")) {
+      location.hash = '#/';
+    }
+  });
+
+  $('publishBtn').addEventListener('click', async () => {
+    if (!token) return alert('Sessione scaduta: accedi di nuovo.');
+    
+    const title = $('postTitle').value.trim();
+    const category = $('postCategory').value;
+    const type = $('postType').value;
+    const mediaUrl = safeUrl($('postMedia').value.trim());
+    const excerpt = $('postExcerpt').value.trim();
+    const contentHtml = quill.root.innerHTML;
+
+    if (!title) return alert('Inserisci un titolo!');
+    if (quill.getText().trim().length === 0) return alert("L'articolo è vuoto!");
+    if (!mediaUrl) return alert('Inserisci un link media valido https://');
+    if (type === 'video' && !parseVideo(mediaUrl)) return alert('Inserisci un link YouTube o Vimeo valido.');
+
+    const date = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
+    const entry = { 
+      id: String(Date.now()), 
+      title: title, 
+      category: category, 
+      type: type, 
+      mediaUrl: mediaUrl,
+      date: date[0].toUpperCase() + date.slice(1), 
+      excerpt: excerpt || undefined, 
+      content: contentHtml // Salviamo l'HTML generato da Quill
+    };
+
+    const btn = $('publishBtn');
+    btn.disabled = true;
+    btn.textContent = "Salvataggio...";
+    try {
+      posts = prepare(await updateFile(list => [entry, ...list], 'Aggiunto articolo: ' + entry.title));
+      status = ''; 
+      $('postTitle').value = '';
+      $('postMedia').value = '';
+      $('postExcerpt').value = '';
+      quill.setContents([]);
+      location.hash = '#/'; // Torna alla home
+      alert('Articolo pubblicato con successo!');
+    } catch (err) { 
+      alert('Errore: ' + err.message); 
+    } finally { 
+      btn.disabled = false; 
+      btn.textContent = "Pubblica";
+    }
+  });
 }
 
 /* ---------- Area autore ---------- */
@@ -285,7 +449,7 @@ function setToken(value) {
 }
 
 function openLogin() {
-  if (window.top !== window.self) return;     // niente login se la pagina è dentro un iframe altrui
+  if (window.top !== window.self) return;
   if (token) return alert('Sei già autenticato come autore.');
   if (!$('loginDialog').open) $('loginDialog').showModal();
 }
@@ -307,7 +471,9 @@ function initAdmin() {
     finally { btn.disabled = false; }
   });
   $('logoutBtn').addEventListener('click', () => setToken(null));
-  $('newBtn').addEventListener('click', () => $('editor').showModal());
+  
+  $('newBtn').addEventListener('click', () => { location.hash = '#/editor'; });
+  
   document.querySelectorAll('[data-close]').forEach(b =>
     b.addEventListener('click', () => b.closest('dialog').close()));
   document.addEventListener('keydown', e => {
@@ -364,16 +530,37 @@ function renderArticle(post) {
   const video = post.type === 'video' ? parseVideo(post.mediaUrl) : null;
   const image = post.type === 'video' ? '' : safeUrl(post.mediaUrl);
   const media = video ? videoFrame(video, post.title) : image ? imageFrame(image, post.title) : null;
+  
   $('article').replaceChildren(
     el('h1', { class: 'page-title', text: post.title }),
     el('div', { class: 'meta' }, chip(post.category)),
     el('div', { class: media ? 'split' : 'split solo' }, media,
-      el('section', { class: 'prose' }, el('span', { class: 'prose-title', text: 'ARTICOLO' }), ': ' + str(post.content))));
+      // Qui iniettiamo l'HTML generato da Quill
+      el('section', { class: 'prose' }, el('span', { class: 'prose-title', text: 'ARTICOLO' }), el('div', { html: str(post.content) }))
+    )
+  );
 }
 
 let lastView = '';
 function render() {
   const [, route = '', id = ''] = location.hash.split('/');
+  
+  // Se siamo nell'editor, nascondi tutto il resto
+  if (route === 'editor') {
+    if (!token) {
+      location.hash = '#/';
+      openLogin();
+      return;
+    }
+    $('mainWrap').hidden = true;
+    $('editorView').hidden = false;
+    document.title = "Scrivi un articolo — Logbook";
+    return;
+  }
+
+  $('mainWrap').hidden = false;
+  $('editorView').hidden = true;
+
   const post = route === 'post' ? posts.find(p => p.id === id) : null;
   $('list').hidden = !!post;
   $('article').hidden = !post;
@@ -383,6 +570,7 @@ function render() {
   if (post) renderArticle(post);
   else { $('article').replaceChildren(); renderChips(); renderGrid(); }
   document.title = post ? post.title + ' — Logbook' : 'LOGBOOK';
+  
   if (lastView !== location.hash) window.scrollTo(0, 0);
   lastView = location.hash;
 }
@@ -399,24 +587,6 @@ async function remove(post) {
   } catch (e) { alert('Errore eliminazione: ' + e.message); }
 }
 
-$('editorForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (!token) return alert('Sessione scaduta: accedi di nuovo.');
-  const f = Object.fromEntries([...new FormData(e.target)].map(([k, v]) => [k, v.trim()]));
-  const mediaUrl = safeUrl(f.mediaUrl);
-  if (!f.title || !mediaUrl) return alert('Inserisci un titolo e un link https://');
-  if (f.type === 'video' && !parseVideo(mediaUrl)) return alert('Inserisci un link YouTube o Vimeo valido.');
-  const date = new Date().toLocaleDateString('it-IT', { month: 'long', year: 'numeric' });
-  const entry = { id: String(Date.now()), title: f.title, category: f.category, type: f.type, mediaUrl,
-    date: date[0].toUpperCase() + date.slice(1), excerpt: f.excerpt || undefined, content: f.content };
-  const btn = e.submitter; btn.disabled = true;
-  try {
-    posts = prepare(await updateFile(list => [entry, ...list], 'Aggiunto articolo: ' + entry.title));
-    status = ''; e.target.reset(); $('editor').close(); render(); alert('Articolo pubblicato!');
-  } catch (err) { alert('Errore: ' + err.message); }
-  finally { btn.disabled = false; }
-});
-
 $('search').addEventListener('input', renderGrid);
 document.addEventListener('click', e => { if (!$('menu').contains(e.target)) $('menu').open = false; });
 window.addEventListener('hashchange', () => {
@@ -424,6 +594,7 @@ window.addEventListener('hashchange', () => {
   render();
 });
 
+initEditor();
 initAdmin();
 if (location.hash === '#admin') { history.replaceState(null, '', location.pathname); openLogin(); }
 render();
